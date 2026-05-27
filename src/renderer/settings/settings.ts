@@ -89,8 +89,10 @@ pvProp.src = BLADE_URL
 const calPicker = $('cal-picker')
 const wizIcal = $('wiz-ical')
 const wizIcloud = $('wiz-icloud')
+const wizGoogle = $('wiz-google')
 const pickIcalStatus = $('pick-ical-status')
 const pickIcloudStatus = $('pick-icloud-status')
+const pickGoogleStatus = $('pick-google-status')
 const upcomingList = $<HTMLUListElement>('upcoming')
 const upcomingRefresh = $<HTMLButtonElement>('upcoming-refresh')
 // iCal-link wizard
@@ -108,6 +110,18 @@ const iConnect = $<HTMLButtonElement>('i-connect')
 const iDisconnect = $<HTMLButtonElement>('i-disconnect')
 const iDetail = $('i-detail')
 const iError = $('i-error')
+// Google wizard
+const gStepCreds = $('g-step-creds')
+const gStepConnect = $('g-step-connect')
+const gStepConnected = $('g-step-connected')
+const gClientId = $<HTMLInputElement>('g-client-id')
+const gClientSecret = $<HTMLInputElement>('g-client-secret')
+const gSaveCreds = $<HTMLButtonElement>('g-save-creds')
+const gConnect = $<HTMLButtonElement>('g-connect')
+const gResetCreds = $<HTMLButtonElement>('g-reset-creds')
+const gDisconnect = $<HTMLButtonElement>('g-disconnect')
+const gDetail = $('g-detail')
+const gError = $('g-error')
 
 const planBadge = $('plan-badge')
 const licenseLine = $('license-line')
@@ -424,6 +438,7 @@ const show = (el: HTMLElement): void => el.classList.remove('hidden')
 function renderCalendar(statuses: ProviderStatus[]): void {
   const ic = statuses.find((s) => s.id === 'ical')
   const i = statuses.find((s) => s.id === 'icloud')
+  const g = statuses.find((s) => s.id === 'google')
 
   pickIcalStatus.textContent = ic?.connected ? (ic.detail ?? 'Connected') : 'Not connected'
   pickIcalStatus.classList.toggle('connected', !!ic?.connected)
@@ -433,6 +448,14 @@ function renderCalendar(statuses: ProviderStatus[]): void {
       : 'Connected'
     : 'Not connected'
   pickIcloudStatus.classList.toggle('connected', !!i?.connected)
+  pickGoogleStatus.textContent = g?.connected
+    ? g.detail
+      ? `Connected · ${g.detail}`
+      : 'Connected'
+    : g?.configured
+      ? 'Credentials saved'
+      : 'Not connected'
+  pickGoogleStatus.classList.toggle('connected', !!g?.connected)
 
   // iCloud wizard: form → connected
   if (i?.connected) {
@@ -442,6 +465,22 @@ function renderCalendar(statuses: ProviderStatus[]): void {
   } else {
     show(iStepForm)
     hide(iStepConnected)
+  }
+
+  // Google wizard: creds → connect → connected
+  if (g?.connected) {
+    gDetail.textContent = g.detail ?? ''
+    hide(gStepCreds)
+    hide(gStepConnect)
+    show(gStepConnected)
+  } else if (g?.configured) {
+    hide(gStepCreds)
+    show(gStepConnect)
+    hide(gStepConnected)
+  } else {
+    show(gStepCreds)
+    hide(gStepConnect)
+    hide(gStepConnected)
   }
 }
 
@@ -521,13 +560,16 @@ function showPicker(): void {
   show(calPicker)
   hide(wizIcal)
   hide(wizIcloud)
+  hide(wizGoogle)
 }
 async function openWizard(provider: string): Promise<void> {
   hide(calPicker)
   hide(icalError)
   hide(iError)
+  hide(gError)
   wizIcal.classList.toggle('hidden', provider !== 'ical')
   wizIcloud.classList.toggle('hidden', provider !== 'icloud')
+  wizGoogle.classList.toggle('hidden', provider !== 'google')
   if (provider === 'ical') renderFeeds(await q.icalList())
 }
 document.querySelectorAll<HTMLElement>('.provider-btn').forEach((b) =>
@@ -577,6 +619,53 @@ iConnect.addEventListener('click', async () => {
 })
 iDisconnect.addEventListener('click', async () => {
   renderCalendar(await q.calDisconnect('icloud'))
+  renderUpcoming([], false)
+})
+
+// Google wizard
+gSaveCreds.addEventListener('click', async () => {
+  hide(gError)
+  gSaveCreds.disabled = true
+  gSaveCreds.textContent = 'Saving…'
+  try {
+    renderCalendar(
+      await q.calConfigure('google', {
+        clientId: gClientId.value,
+        clientSecret: gClientSecret.value
+      })
+    )
+    gClientSecret.value = ''
+  } catch (e) {
+    gError.textContent = (e as Error).message
+    show(gError)
+  } finally {
+    gSaveCreds.disabled = false
+    gSaveCreds.textContent = 'Save credentials'
+  }
+})
+gConnect.addEventListener('click', async () => {
+  hide(gError)
+  gConnect.disabled = true
+  gConnect.textContent = 'Opening browser…'
+  try {
+    renderCalendar(await q.calConnect('google'))
+    renderUpcoming(await q.upcoming(), true)
+  } catch (e) {
+    gError.textContent = (e as Error).message
+    show(gError)
+  } finally {
+    gConnect.disabled = false
+    gConnect.textContent = 'Connect'
+  }
+})
+gResetCreds.addEventListener('click', () => {
+  hide(gStepConnect)
+  show(gStepCreds)
+  gClientId.value = ''
+  gClientSecret.value = ''
+})
+gDisconnect.addEventListener('click', async () => {
+  renderCalendar(await q.calDisconnect('google'))
   renderUpcoming([], false)
 })
 
