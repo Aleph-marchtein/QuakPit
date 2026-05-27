@@ -46,25 +46,32 @@ async function refresh(): Promise<void> {
 function tick(): void {
   const prefs = getPrefs()
   const now = Date.now()
-  const lead = prefs.leadMinutes * 60_000
-  // A second fly-by right at the meeting's start time (free).
-  const flyAtStart = prefs.flyAtStart
+  // Multi-lead-time: if leadMinutesList is set, use it; else fall back to the
+  // single leadMinutes. A 0 in the list means "fly right at meeting start".
+  const leads =
+    prefs.leadMinutesList && prefs.leadMinutesList.length > 0
+      ? prefs.leadMinutesList
+      : [prefs.leadMinutes]
+  const flyAtStart = prefs.flyAtStart || leads.includes(0)
 
   for (const ev of upcoming) {
-    // 1) The lead-time reminder (e.g. "Call with Jack in 5 minutes").
-    const triggerAt = ev.start - lead
-    const leadKey = `${ev.id}:${prefs.leadMinutes}`
-    const leadDue = now >= triggerAt && now < triggerAt + FIRE_WINDOW_MS
-    if (leadDue && ev.start > now && !fired.has(leadKey)) {
-      fired.add(leadKey)
-      const minutes = Math.max(1, Math.round((ev.start - now) / 60_000))
-      const message = prefs.messageTemplate
-        .replaceAll('{title}', ev.title)
-        .replaceAll('{minutes}', String(minutes))
-      flyAcross({ message, durationMs: 9000, sound: prefs.soundEnabled })
+    // 1) One reminder per configured lead time.
+    for (const leadMin of leads) {
+      if (leadMin <= 0) continue // 0 handled by the start-time branch below
+      const triggerAt = ev.start - leadMin * 60_000
+      const leadKey = `${ev.id}:${leadMin}`
+      const leadDue = now >= triggerAt && now < triggerAt + FIRE_WINDOW_MS
+      if (leadDue && ev.start > now && !fired.has(leadKey)) {
+        fired.add(leadKey)
+        const minutes = Math.max(1, Math.round((ev.start - now) / 60_000))
+        const message = prefs.messageTemplate
+          .replaceAll('{title}', ev.title)
+          .replaceAll('{minutes}', String(minutes))
+        flyAcross({ message, durationMs: 9000, sound: prefs.soundEnabled })
+      }
     }
 
-    // 2) Optional second fly-by right at the start time ("… starting now").
+    // 2) Optional fly-by right at the start time ("… starting now").
     if (flyAtStart) {
       const startKey = `${ev.id}:start`
       const startDue = now >= ev.start && now < ev.start + FIRE_WINDOW_MS

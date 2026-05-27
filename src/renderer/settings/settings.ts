@@ -33,6 +33,7 @@ function showSub(id: string): void {
 subItems.forEach((n) => n.addEventListener('click', () => showSub(n.dataset.sub as string)))
 
 // ---- Elements ------------------------------------------------------------
+const leadList = $<HTMLInputElement>('lead-list')
 const template = $<HTMLInputElement>('template')
 const displaySel = $<HTMLSelectElement>('display')
 const sound = $<HTMLInputElement>('sound')
@@ -164,6 +165,7 @@ let prefs: Prefs = {
 function fillPrefs(p: Prefs): void {
   prefs = p
   leadChoices.set(String(p.leadMinutes))
+  leadList.value = (p.leadMinutesList ?? []).join(', ')
   template.value = p.messageTemplate
   displaySel.value = p.targetDisplay
   sound.checked = p.soundEnabled
@@ -181,6 +183,17 @@ function fillPrefs(p: Prefs): void {
   renderPreview()
 }
 template.addEventListener('change', () => void q.setPrefs({ messageTemplate: template.value }))
+leadList.addEventListener('change', () => {
+  // Parse "10, 5, 0" → [10, 5, 0]. Drops blanks/junk, keeps order, dedupes.
+  const parsed: number[] = []
+  for (const tok of leadList.value.split(',')) {
+    const n = Number(tok.trim())
+    if (Number.isFinite(n) && n >= 0 && !parsed.includes(n)) parsed.push(n)
+  }
+  // Re-format the input so the user sees what we actually saved.
+  leadList.value = parsed.join(', ')
+  void q.setPrefs({ leadMinutesList: parsed })
+})
 displaySel.addEventListener('change', () =>
   void q.setPrefs({ targetDisplay: displaySel.value as Prefs['targetDisplay'] })
 )

@@ -15,6 +15,7 @@ declare global {
 
   type Prefs = {
     leadMinutes: number
+    leadMinutesList: number[]
     messageTemplate: string
     soundEnabled: boolean
     staySignedIn: boolean
