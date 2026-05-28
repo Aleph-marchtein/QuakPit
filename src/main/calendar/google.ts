@@ -172,8 +172,19 @@ export async function listUpcoming(withinMinutes = 60): Promise<UpcomingEvent[]>
       summary?: string
       start?: { dateTime?: string }
       attendees?: { self?: boolean; responseStatus?: string }[]
+      eventType?: string
+      transparency?: string
     }
     if (!it.start?.dateTime) continue // skip all-day events
+    // Skip Google's dedicated OOO / Focus time / Working location event types —
+    // they show up on the calendar but aren't meetings.
+    if (
+      it.eventType === 'outOfOffice' ||
+      it.eventType === 'focusTime' ||
+      it.eventType === 'workingLocation'
+    ) {
+      continue
+    }
     const declined = (it.attendees ?? []).some(
       (a) => a.self && a.responseStatus === 'declined'
     )
